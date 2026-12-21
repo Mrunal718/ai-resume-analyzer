@@ -1,0 +1,146 @@
+import os
+from flask import Flask, render_template, request, redirect, url_for, session, flash
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+from models import db, User, Resume
+from parser import extract_text_from_file
+from nlp_extractor import parse_resume_nlp
+
+app = Flask(__name__)
+app.secret_key = "your_secret_key_here"
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///resume_analyzer.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+UPLOAD_FOLDER = "uploads"
+ALLOWED_EXTENSIONS = {"pdf", "docx"}
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+db.init_app(app)
+
+with app.app_context():
+    db.create_all()
+
+
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+@app.route("/")
+def home():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    return redirect(url_for("login"))
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if request.method == "POST":
+        name = request.form.get("name")
+        email = request.form.get("email")
+        password = request.form.get("password")
+
+        existing_user = User.query.filter_by(email=email).first()
+        if existing_user:
+            flash("Email is already registered. Please login.")
+            return redirect(url_for("signup"))
+
+        hashed_password = generate_password_hash(password)
+        new_user = User(name=name, email=email, password_hash=hashed_password)
+        db.session.add(new_user)
+        db.session.commit()
+
+        flash("Registration successful! Please login.")
+        return redirect(url_for("login"))
+
+    return render_template("signup.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email")
+        password = request.form.get("password")
+
+        user = User.query.filter_by(email=email).first()
+        if user and check_password_hash(user.password_hash, password):
+            session["user_id"] = user.id
+            session["user_name"] = user.name
+            return redirect(url_for("dashboard"))
+        else:
+            flash("Invalid email or password.")
+            return redirect(url_for("login"))
+
+    return render_template("login.html")
+
+
+@app.route("/dashboard", methods=["GET", "POST"])
+def dashboard():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        if "resume" not in request.files:
+            flash("Please select a file.")
+            return redirect(url_for("dashboard"))
+
+        file = request.files["resume"]
+        if file.filename == "":
+            flash("Please select a file.")
+            return redirect(url_for("dashboard"))
+
+        if file and allowed_file(file.filename):
+            filename = secure_filename(file.filename)
+            filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            file.save(filepath)
+
+            extracted_text = extract_text_from_file(filepath)
+
+            new_resume = Resume(
+                filename=filename,
+                extracted_text=extracted_text,
+                user_id=session["user_id"]
+            )
+            db.session.add(new_resume)
+            db.session.commit()
+
+            parsed_data = parse_resume_nlp(extracted_text)
+            session["parsed_data"] = parsed_data
+
+            flash("Resume uploaded and parsed successfully!")
+            return render_template("parsed_resume.html", parsed=parsed_data)
+        else:
+            flash("Only PDF and DOCX files are allowed.")
+
+    return render_template("dashboard.html", user_name=session["user_name"])
+
+
+@app.route("/save-parsed", methods=["POST"])
+def save_parsed():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    updated_data = {
+        "name": request.form.get("name", ""),
+        "email": request.form.get("email", ""),
+        "phone": request.form.get("phone", ""),
+        "skills": request.form.get("skills", ""),
+        "education": request.form.get("education", ""),
+        "experience": request.form.get("experience", ""),
+        "projects": request.form.get("projects", ""),
+        "cleaned_text": session.get("parsed_data", {}).get("cleaned_text", "")
+    }
+    session["parsed_data"] = updated_data
+
+    flash("Parsed resume details saved successfully!")
+    return render_template("parsed_resume.html", parsed=updated_data)
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
