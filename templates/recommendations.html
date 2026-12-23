@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Score & Job Recommendations</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #222;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .btn {
+            background: #2563eb;
+            color: white;
+            padding: 8px 16px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .btn-secondary {
+            background: #4b5563;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .score-big {
+            font-size: 42px;
+            font-weight: bold;
+            color: #2563eb;
+            margin: 5px 0;
+        }
+        .bar-row {
+            margin: 10px 0;
+        }
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        .bar-bg {
+            background: #e5e7eb;
+            border-radius: 6px;
+            height: 12px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            background: #2563eb;
+            height: 100%;
+            border-radius: 6px;
+        }
+        .issue {
+            color: #b91c1c;
+            background: #fee2e2;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin: 6px 0;
+            font-size: 14px;
+        }
+        .tip {
+            color: #166534;
+            background: #dcfce7;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin: 6px 0;
+            font-size: 14px;
+        }
+        .job-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+        .job-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 16px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .match-badge {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .chip {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 2px;
+        }
+        .chip-matched {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .chip-missing {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .suggestion {
+            font-size: 13px;
+            color: #374151;
+            background: #f9fafb;
+            padding: 8px;
+            border-left: 3px solid #2563eb;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Resume Score & Job Recommendations</h2>
+            <div>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+            </div>
+        </div>
+
+        <!-- Score Card -->
+        <div class="card">
+            <h3>Overall Resume Score</h3>
+            <div class="score-big">{{ score.total }} / 100</div>
+
+            {% for name, item in score.breakdown.items() %}
+            <div class="bar-row">
+                <div class="bar-label">
+                    <span>{{ name|title }}</span>
+                    <span><strong>{{ item.score }}</strong> / {{ item.max }}</span>
+                </div>
+                <div class="bar-bg">
+                    <div class="bar-fill" style="width: {{ (item.score / item.max * 100)|round(0) }}%;"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- ATS Check Card -->
+        <div class="card">
+            <h3>ATS Compatibility Check ({{ ats.word_count }} words)</h3>
+            {% for issue in ats.issues %}
+                <div class="issue">⚠️ {{ issue }}</div>
+            {% endfor %}
+            {% for tip in ats.tips %}
+                <div class="tip">✓ {{ tip }}</div>
+            {% endfor %}
+        </div>
+
+        <!-- Job Recommendations -->
+        <h3>Top Job Matches</h3>
+        <div class="job-grid">
+            {% for job in jobs %}
+            <div class="job-card">
+                <span class="match-badge">{{ job.match_pct }}% Match</span>
+                <h4 style="margin: 6px 0 4px;">{{ job.title }}</h4>
+                <div style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">
+                    {{ job.company }} • {{ job.location }}
+                </div>
+
+                {% if job.matched_skills %}
+                <div style="margin-bottom: 6px;">
+                    <small><strong>Matched:</strong></small><br>
+                    {% for s in job.matched_skills %}
+                        <span class="chip chip-matched">{{ s }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if job.missing_skills %}
+                <div style="margin-bottom: 6px;">
+                    <small><strong>Missing:</strong></small><br>
+                    {% for s in job.missing_skills %}
+                        <span class="chip chip-missing">{{ s }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="suggestion">{{ job.suggestion }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

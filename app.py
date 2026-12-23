@@ -5,6 +5,8 @@ from werkzeug.utils import secure_filename
 from models import db, User, Resume
 from parser import extract_text_from_file
 from nlp_extractor import parse_resume_nlp
+from scorer import calculate_resume_score, run_ats_check, recommend_jobs
+from seed_jobs import SAMPLE_JOBS
 
 app = Flask(__name__)
 app.secret_key = "your_secret_key_here"
@@ -106,6 +108,7 @@ def dashboard():
 
             parsed_data = parse_resume_nlp(extracted_text)
             session["parsed_data"] = parsed_data
+            session["raw_text"] = extracted_text
 
             flash("Resume uploaded and parsed successfully!")
             return render_template("parsed_resume.html", parsed=parsed_data)
@@ -133,7 +136,42 @@ def save_parsed():
     session["parsed_data"] = updated_data
 
     flash("Parsed resume details saved successfully!")
-    return render_template("parsed_resume.html", parsed=updated_data)
+    return redirect(url_for("recommendations"))
+
+
+@app.route("/recommendations")
+def recommendations():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    parsed_data = session.get("parsed_data")
+    if not parsed_data:
+        flash("Please upload a resume first to see your score and job matches.")
+        return redirect(url_for("dashboard"))
+
+    raw_text = session.get("raw_text", "")
+    resume_skills = parsed_data.get("skills", "")
+
+    # 1. Resume Score (out of 100)
+    score = calculate_resume_score(parsed_data, raw_text)
+
+    # 2. ATS Check
+    ats = run_ats_check(parsed_data, raw_text)
+
+    # 3. Prepare job list with IDs
+    jobs_with_ids = [
+        {**job, "id": idx + 1} for idx, job in enumerate(SAMPLE_JOBS)
+    ]
+
+    # 4. TF-IDF + Cosine Similarity Recommendations
+    recommended = recommend_jobs(raw_text, resume_skills, jobs_with_ids, top_n=10)
+
+    return render_template(
+        "recommendations.html",
+        score=score,
+        ats=ats,
+        jobs=recommended
+    )
 
 
 @app.route("/logout")
