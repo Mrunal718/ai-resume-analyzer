@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Resume Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #222;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .btn {
+            background: #2563eb;
+            color: white;
+            padding: 8px 16px;
+            text-decoration: none;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .btn-danger {
+            background: #dc2626;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        .btn-secondary {
+            background: #4b5563;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .stat-num {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2563eb;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin: 6px 0 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            font-size: 14px;
+        }
+        th {
+            background: #f9fafb;
+        }
+        .flash {
+            background: #dcfce7;
+            color: #166534;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Admin Panel</h2>
+            <div>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for msg in messages %}
+                    <div class="flash">{{ msg }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-num">{{ total_users }}</div>
+                <div>Total Users</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-num">{{ total_resumes }}</div>
+                <div>Resumes Uploaded</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-num">{{ jobs|length }}</div>
+                <div>Active Jobs</div>
+            </div>
+        </div>
+
+        <!-- Add Job Form -->
+        <div class="card">
+            <h3>Add New Job</h3>
+            <form method="POST" action="{{ url_for('admin_add_job') }}">
+                <label>Job Title</label>
+                <input type="text" name="title" placeholder="e.g. Python Developer" required>
+
+                <label>Company</label>
+                <input type="text" name="company" placeholder="e.g. TechNova Solutions" required>
+
+                <label>Location</label>
+                <input type="text" name="location" placeholder="e.g. Pune, India" required>
+
+                <label>Required Skills (comma separated)</label>
+                <input type="text" name="skills" placeholder="e.g. Python, Flask, SQL, Git" required>
+
+                <label>Job Description</label>
+                <textarea name="description" rows="3" placeholder="Brief job description..." required></textarea>
+
+                <button type="submit" class="btn">Add Job</button>
+            </form>
+        </div>
+
+        <!-- Existing Jobs Table -->
+        <div class="card">
+            <h3>Manage Jobs</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Company</th>
+                        <th>Location</th>
+                        <th>Skills</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in jobs %}
+                    <tr>
+                        <td><strong>{{ job.title }}</strong></td>
+                        <td>{{ job.company }}</td>
+                        <td>{{ job.location }}</td>
+                        <td>{{ job.skills }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('admin_delete_job', job_index=loop.index0) }}" style="margin:0;">
+                                <button type="submit" class="btn btn-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

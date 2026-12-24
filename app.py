@@ -1,4 +1,8 @@
 import os
+import io
+from flask import send_file
+from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -179,6 +183,122 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+@app.route("/admin")
+def admin():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
 
+    total_users = User.query.count()
+    total_resumes = Resume.query.count()
+
+    return render_template(
+        "admin.html",
+        total_users=total_users,
+        total_resumes=total_resumes,
+        jobs=SAMPLE_JOBS
+    )
+
+
+@app.route("/admin/add-job", methods=["POST"])
+def admin_add_job():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    new_job = {
+        "title": request.form.get("title", "").strip(),
+        "company": request.form.get("company", "").strip(),
+        "location": request.form.get("location", "").strip(),
+        "skills": request.form.get("skills", "").strip(),
+        "description": request.form.get("description", "").strip(),
+    }
+    SAMPLE_JOBS.append(new_job)
+    flash("New job added successfully!")
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/delete-job/<int:job_index>", methods=["POST"])
+def admin_delete_job(job_index):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if 0 <= job_index < len(SAMPLE_JOBS):
+        SAMPLE_JOBS.pop(job_index)
+        flash("Job deleted successfully!")
+    return redirect(url_for("admin"))
+@app.route("/download-report")
+def download_report():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    parsed_data = session.get("parsed_data")
+    if not parsed_data:
+        flash("Please upload a resume first.")
+        return redirect(url_for("dashboard"))
+
+    raw_text = session.get("raw_text", "")
+    score = calculate_resume_score(parsed_data, raw_text)
+    ats = run_ats_check(parsed_data, raw_text)
+    jobs_with_ids = [{**job, "id": idx + 1} for idx, job in enumerate(SAMPLE_JOBS)]
+    recommended = recommend_jobs(raw_text, parsed_data.get("skills", ""), jobs_with_ids, top_n=5)
+
+    buffer = io.BytesIO()
+    p = canvas.Canvas(buffer, pagesize=letter)
+    width, height = letter
+    y = height - 50
+
+    p.setFont("Helvetica-Bold", 18)
+    p.drawString(50, y, "AI Resume Analyzer - Report")
+    y -= 25
+
+    p.setFont("Helvetica", 11)
+    p.drawString(50, y, f"Candidate: {parsed_data.get('name', 'N/A')}  |  Email: {parsed_data.get('email', 'N/A')}")
+    y -= 30
+
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(50, y, f"Overall Resume Score: {score['total']} / 100")
+    y -= 20
+
+    p.setFont("Helvetica", 11)
+    for name, item in score["breakdown"].items():
+        p.drawString(70, y, f"- {name.title()}: {item['score']} / {item['max']}")
+        y -= 16
+
+    y -= 15
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(50, y, f"ATS Check ({ats['word_count']} words)")
+    y -= 20
+
+    p.setFont("Helvetica", 10)
+    for issue in ats["issues"]:
+        p.drawString(70, y, f"[!] {issue}")
+        y -= 15
+    for tip in ats["tips"]:
+        p.drawString(70, y, f"[OK] {tip}")
+        y -= 15
+
+    y -= 15
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(50, y, "Top 5 Job Recommendations")
+    y -= 20
+
+    for job in recommended:
+        if y < 80:
+            p.showPage()
+            y = height - 50
+        p.setFont("Helvetica-Bold", 11)
+        p.drawString(60, y, f"{job['title']} at {job['company']} ({job['match_pct']}% Match)")
+        y -= 14
+        p.setFont("Helvetica", 10)
+        p.drawString(75, y, f"Suggestion: {job['suggestion']}")
+        y -= 22
+
+    p.save()
+    buffer.seek(0)
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name="resume_analysis_report.pdf",
+        mimetype="application/pdf"
+    )
 if __name__ == "__main__":
     app.run(debug=True)
