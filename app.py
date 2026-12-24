@@ -34,9 +34,9 @@ def allowed_file(filename):
 
 @app.route("/")
 def home():
-    if "user_id" in session:
-        return redirect(url_for("dashboard"))
-    return redirect(url_for("login"))
+    total_jobs = len(SAMPLE_JOBS)
+    total_resumes = Resume.query.count()
+    return render_template("index.html", total_jobs=total_jobs, total_resumes=total_resumes)
 
 
 @app.route("/signup", methods=["GET", "POST"])
