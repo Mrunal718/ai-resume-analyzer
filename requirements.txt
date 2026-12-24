@@ -1,0 +1,9 @@
+Flask
+Flask-SQLAlchemy
+Werkzeug
+spacy
+scikit-learn
+reportlab
+pypdf
+python-docx
+gunicorn
