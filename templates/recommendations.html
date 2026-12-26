@@ -168,6 +168,28 @@
             {% endfor %}
         </div>
 
+        <!-- Live Job Openings Card -->
+        <div class="card" style="border-left: 5px solid #2563eb;">
+            <h3 style="margin-top: 0;">Live Job Openings (Based on Your Skills)</h3>
+            <p style="font-size: 14px; color: #4b5563; margin-bottom: 12px;">
+                Showing real-time job searches for: <strong>{{ live_job_links.query }}</strong>
+            </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                <a href="{{ live_job_links.linkedin }}" target="_blank" rel="noopener noreferrer"
+                   class="btn" style="background: #0a66c2;">
+                    Search on LinkedIn ↗️
+                </a>
+                <a href="{{ live_job_links.naukri }}" target="_blank" rel="noopener noreferrer"
+                   class="btn" style="background: #275df5;">
+                    Search on Naukri ↗️
+                </a>
+                <a href="{{ live_job_links.indeed }}" target="_blank" rel="noopener noreferrer"
+                   class="btn" style="background: #2164f3;">
+                    Search on Indeed ↗️
+                </a>
+            </div>
+        </div>
+
         <!-- Job Recommendations -->
         <h3>Top Job Matches</h3>
         <div class="job-grid">
@@ -198,6 +220,13 @@
                 {% endif %}
 
                 <div class="suggestion">{{ job.suggestion }}</div>
+
+                <div style="margin-top: 12px;">
+                    <a href="{{ job.live_url }}" target="_blank" rel="noopener noreferrer"
+                       class="btn" style="display: inline-block; background: #0a66c2; font-size: 13px; padding: 6px 12px;">
+                        View Live Openings ↗️
+                    </a>
+                </div>
             </div>
             {% endfor %}
         </div>

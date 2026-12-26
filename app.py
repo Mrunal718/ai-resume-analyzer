@@ -1,4 +1,5 @@
 import os
+from urllib.parse import quote
 import io
 from flask import send_file
 from reportlab.lib.pagesizes import letter
@@ -197,11 +198,32 @@ def recommendations():
     # 4. TF-IDF + Cosine Similarity Recommendations
     recommended = recommend_jobs(raw_text, resume_skills, jobs_with_ids, top_n=10)
 
+    # 5. Live Job Openings based on extracted skills
+    skill_list = [s.strip() for s in resume_skills.replace("\n", ",").split(",") if s.strip()]
+    top_skills = skill_list[:3] if skill_list else ["Software Developer"]
+    query_text = " ".join(top_skills)
+    encoded_query = quote(query_text)
+    naukri_slug = "-".join([s.lower().replace(" ", "-") for s in top_skills])
+
+    live_job_links = {
+        "query": query_text,
+        "skills_used": top_skills,
+        "linkedin": f"https://www.linkedin.com/jobs/search/?keywords={encoded_query}&location=India",
+        "naukri": f"https://www.naukri.com/{naukri_slug}-jobs",
+        "indeed": f"https://in.indeed.com/jobs?q={encoded_query}&l=India"
+    }
+
+    # Add direct LinkedIn search link to each recommended job card
+    for job in recommended:
+        job_query = quote(f"{job['title']} {' '.join(top_skills[:2])}")
+        job["live_url"] = f"https://www.linkedin.com/jobs/search/?keywords={job_query}&location=India"
+
     return render_template(
         "recommendations.html",
         score=score,
         ats=ats,
-        jobs=recommended
+        jobs=recommended,
+        live_job_links=live_job_links
     )
 
 
