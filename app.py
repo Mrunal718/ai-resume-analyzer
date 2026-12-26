@@ -79,6 +79,33 @@ def login():
 
     return render_template("login.html")
 
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not email or not new_password or not confirm_password:
+            flash("Please fill in all fields.", "danger")
+            return redirect(url_for("forgot_password"))
+
+        if new_password != confirm_password:
+            flash("Passwords do not match.", "danger")
+            return redirect(url_for("forgot_password"))
+
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            flash("No account found with that email.", "danger")
+            return redirect(url_for("forgot_password"))
+
+        user.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+
+        flash("Password reset successfully! Please login with your new password.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("forgot_password.html")
 
 @app.route("/dashboard", methods=["GET", "POST"])
 def dashboard():
